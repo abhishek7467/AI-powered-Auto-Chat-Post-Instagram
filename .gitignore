@@ -1,0 +1,40 @@
+# Instagram credentials and session
+credentials.json
+session.json
+instagram_session/session.json
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+instance/
+.pytest_cache/
+
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# Database
+*.db
+db/*.db
+
+# Uploads
+uploads/*
+!uploads/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

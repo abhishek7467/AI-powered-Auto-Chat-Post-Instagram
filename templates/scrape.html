@@ -1,0 +1,753 @@
+{% extends "base.html" %}
+
+{% block title %}Scrape & Upload - Instagram Automation{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-lg-8 offset-lg-2">
+            <h2 class="mb-4">
+                <i class="fas fa-search"></i> Scrape Images from Freepik
+            </h2>
+            
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                <strong>How it works:</strong> Search Freepik for images and download them to your server.
+            </div>
+
+            <!-- Scraping Form -->
+            <div class="card shadow mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-search"></i> Scraping Settings</h5>
+                </div>
+                <div class="card-body">
+                    <form id="scrapeForm">
+                        <div class="mb-3">
+                            <label for="query" class="form-label">Search Query *</label>
+                            <input type="text" class="form-control" id="query" name="query" 
+                                   placeholder="e.g., nature landscape, children's day, love couple" required>
+                            <div class="form-text">Enter keywords to search on Freepik</div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="pages" class="form-label">Number of Pages</label>
+                                <input type="number" class="form-control" id="pages" name="pages" 
+                                       value="2" min="1" max="10">
+                                <div class="form-text">1-10 pages</div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="orientation" class="form-label">Orientation</label>
+                                <select class="form-select" id="orientation" name="orientation">
+                                    <option value="">All</option>
+                                    <option value="landscape">Landscape</option>
+                                    <option value="portrait">Portrait</option>
+                                    <option value="square">Square</option>
+                                    <option value="panoramic">Panoramic</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="premium" name="premium">
+                                <label class="form-check-label" for="premium">
+                                    Premium Images Only
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="imagesPerPost" class="form-label">Images Per Instagram Post</label>
+                            <input type="number" class="form-control" id="imagesPerPost" name="imagesPerPost" 
+                                   value="10" min="1" max="10">
+                            <div class="form-text">
+                                Number of images to include in each Instagram post (1-10). 
+                                <br><strong>1 image</strong> = Single post, <strong>2-10 images</strong> = Carousel post
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i>
+                            <strong>Example:</strong> If you download 50 images and set "Images per Post" to 5, 
+                            it will create 10 Instagram posts, each containing 5 images.
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary btn-lg" id="scrapeOnlyBtn">
+                                <i class="fas fa-download"></i> Download & Upload to Instagram
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Status Messages -->
+            <div id="statusMessages"></div>
+
+            <!-- Batch Size Modal (shown after download) -->
+            <div class="modal fade" id="batchModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header bg-success text-white">
+                            <h5 class="modal-title">
+                                <i class="fas fa-check-circle"></i> Download Complete!
+                            </h5>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-3">
+                                <strong id="downloadedCount">0</strong> images downloaded successfully!
+                            </p>
+                            <p>Now, configure batch upload to Instagram:</p>
+                            
+                            <div class="mb-3">
+                                <label for="batchSizeInput" class="form-label">
+                                    <strong>Images per Post</strong> (Final confirmation)
+                                </label>
+                                <input type="number" class="form-control" id="batchSizeInput" 
+                                       value="10" min="1" max="10">
+                                <div class="form-text">
+                                    This will be used to group downloaded images into Instagram posts.
+                                    You can adjust this if needed.
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="autoCaption" checked>
+                                    <label class="form-check-label" for="autoCaption">
+                                        Auto-generate captions from image descriptions
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i>
+                                With <strong id="batchCount">0</strong> batches, this will create 
+                                <strong id="postCount">0</strong> Instagram posts.
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                            <button type="button" class="btn btn-success" id="startUploadBtn">
+                                <i class="fas fa-upload"></i> Start Upload to Instagram
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Info -->
+            <div class="card shadow mt-4" id="progressCard" style="display: none;">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-spinner fa-spin"></i> Processing...</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Overall Progress -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span id="progressMessage">Initializing scraper...</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="progress" style="height: 25px;">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-info" 
+                                 role="progressbar" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Status -->
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="mb-3"><i class="fas fa-tasks"></i> Detailed Status</h6>
+                            
+                            <div class="mb-2">
+                                <i class="fas fa-circle" id="statusIcon1" style="color: #ccc;"></i>
+                                <strong>Step 1:</strong> <span id="status1">Starting Selenium driver...</span>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <i class="fas fa-circle" id="statusIcon2" style="color: #ccc;"></i>
+                                <strong>Step 2:</strong> <span id="status2">Waiting to collect URLs...</span>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <i class="fas fa-circle" id="statusIcon3" style="color: #ccc;"></i>
+                                <strong>Step 3:</strong> <span id="status3">Waiting to download images...</span>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <i class="fas fa-circle" id="statusIcon4" style="color: #ccc;"></i>
+                                <strong>Step 4:</strong> <span id="status4">Waiting to save metadata...</span>
+                            </div>
+
+                            <div class="mb-2">
+                                <i class="fas fa-circle" id="statusIcon5" style="color: #ccc;"></i>
+                                <strong>Step 5:</strong> <span id="status5">Waiting to upload to Instagram...</span>
+                            </div>
+
+                            <!-- Stats -->
+                            <div class="mt-3 p-2 bg-white rounded">
+                                <div class="row text-center">
+                                    <div class="col-4">
+                                        <div class="text-muted small">URLs Found</div>
+                                        <div class="h5 mb-0" id="urlsFound">0</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="text-muted small">Downloaded</div>
+                                        <div class="h5 mb-0" id="imagesDownloaded">0</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="text-muted small">Current Page</div>
+                                        <div class="h5 mb-0" id="currentPage">0</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="text-muted small">Uploaded</div>
+                                        <div class="h5 mb-0 text-success" id="postsUploaded">0</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Activity Log -->
+                    <div class="card bg-dark text-light mt-3" style="max-height: 300px; overflow-y: auto;">
+                        <div class="card-header bg-secondary">
+                            <h6 class="mb-0"><i class="fas fa-terminal"></i> Live Activity Log</h6>
+                        </div>
+                        <div class="card-body p-2" id="liveLog" style="font-family: monospace; font-size: 12px;">
+                            <div class="text-success">🚀 Ready to start scraping...</div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning mt-3">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>Note:</strong> This process may take several minutes. You can also check the 
+                        <a href="{{ url_for('logs') }}" target="_blank">Logs page</a> for additional details.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Example Queries -->
+            <div class="card shadow mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-lightbulb"></i> Example Queries</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-sm btn-outline-primary example-query" data-query="nature landscape">
+                            Nature Landscape
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary example-query" data-query="children's day">
+                            Children's Day
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary example-query" data-query="love couple">
+                            Love Couple
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary example-query" data-query="business meeting">
+                            Business Meeting
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary example-query" data-query="technology abstract">
+                            Technology Abstract
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary example-query" data-query="food photography">
+                            Food Photography
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- How It Works -->
+            <div class="card shadow mt-4 mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-question-circle"></i> How It Works</h5>
+                </div>
+                <div class="card-body">
+                    <ol>
+                        <li><strong>Scraping:</strong> The system searches Freepik for images matching your query</li>
+                        <li><strong>Downloading:</strong> Images are downloaded to the server in the uploads folder</li>
+                        <li><strong>Processing:</strong> Metadata and captions are saved in a CSV file</li>
+                    </ol>
+                    <div class="alert alert-secondary">
+                        <strong>Tip:</strong> Start with 1-2 pages to test the process before running larger scraping jobs.
+                    </div>
+                    <div class="alert alert-success">
+                        <strong>Downloaded files location:</strong> <code>uploads/scraped_{your_query}/</code>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    let progressInterval = null;
+    let totalPages = 0;
+    let estimatedImages = 0;
+    let scrapedImagesCount = 0;
+    let currentQuery = '';
+    let saveDir = '';
+    let batchModal = null;
+    let logPollInterval = null;
+    let lastLogId = 0;
+
+    // Initialize modal
+    batchModal = new bootstrap.Modal(document.getElementById('batchModal'));
+
+    // Update batch count when batch size changes
+    $('#batchSizeInput').on('input', function() {
+        updateBatchInfo();
+    });
+
+    function updateBatchInfo() {
+        const batchSize = parseInt($('#batchSizeInput').val());
+        const batchCount = Math.ceil(scrapedImagesCount / batchSize);
+        $('#batchCount').text(batchCount);
+        $('#postCount').text(batchCount);
+    }
+
+    // Example query buttons
+    $('.example-query').click(function() {
+        $('#query').val($(this).data('query'));
+    });
+    
+    // Sync batch size when images per post changes
+    $('#imagesPerPost').on('change input', function() {
+        const imagesPerPost = $(this).val();
+        $('#batchSizeInput').val(imagesPerPost);
+    });
+    
+    // Update batch size calculation when modal batch size input changes
+    $('#batchSizeInput').on('change input', updateBatchInfo);
+
+    // Scrape button - Downloads then shows batch modal
+    $('#scrapeOnlyBtn').click(function() {
+        const query = $('#query').val().trim();
+        if (!query) {
+            showMessage('error', 'Please enter a search query');
+            return;
+        }
+
+        const imagesPerPost = parseInt($('#imagesPerPost').val());
+        if (imagesPerPost < 1 || imagesPerPost > 10) {
+            showMessage('error', 'Images per post must be between 1 and 10');
+            return;
+        }
+
+        const data = {
+            query: query,
+            pages: parseInt($('#pages').val()),
+            orientation: $('#orientation').val(),
+            premium: $('#premium').is(':checked'),
+            images_per_post: imagesPerPost
+        };
+
+        currentQuery = query;
+        totalPages = data.pages;
+        estimatedImages = totalPages * 20;
+
+        // Disable button
+        $('#scrapeOnlyBtn').prop('disabled', true);
+        $('#progressCard').show();
+        
+        // Reset progress
+        resetProgress();
+        
+        // Clear log
+        $('#liveLog').html('<div class="text-success">🚀 Starting scraping process...</div>');
+        
+        // Start polling logs
+        startLogPolling();
+        
+        // Start simulated progress for download phase
+        startDownloadProgress(data);
+
+        $.ajax({
+            url: '/api/scrape_freepik',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function(response) {
+                console.log('✅ Scraping API call successful:', response);
+                clearInterval(progressInterval);
+                
+                // Keep polling logs for a while longer to catch final messages
+                setTimeout(function() {
+                    console.log('⏹️ Stopping log polling after delay');
+                    stopLogPolling();
+                }, 5000); // Stop 5 seconds after API returns
+                
+                completeDownload();
+                saveDir = response.save_dir;
+                
+                // Get actual image count from response or estimate
+                scrapedImagesCount = estimatedImages; // Update if API returns actual count
+                
+                setTimeout(function() {
+                    // Auto-proceed to upload WITHOUT showing modal
+                    const batchSize = parseInt($('#imagesPerPost').val());
+                    const autoCaption = $('#autoCaption').is(':checked');
+                    
+                    // Directly start upload
+                    startUploadToInstagram(currentQuery, batchSize, true);
+                }, 1500);
+            },
+            error: function(xhr) {
+                console.error('❌ Scraping API error:', xhr);
+                clearInterval(progressInterval);
+                stopLogPolling();
+                $('#progressCard').hide();
+                $('#scrapeOnlyBtn').prop('disabled', false);
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'An error occurred';
+                showMessage('error', error);
+            }
+        });
+    });
+
+    // Start upload button in modal
+    $('#startUploadBtn').click(function() {
+        batchModal.hide();
+        
+        const batchSize = parseInt($('#batchSizeInput').val());
+        const autoCaption = $('#autoCaption').is(':checked');
+        
+        // Start upload process
+        startUploadToInstagram(currentQuery, batchSize, autoCaption);
+    });
+
+    function startUploadToInstagram(query, batchSize, autoCaption) {
+        const imagesPerPost = parseInt($('#imagesPerPost').val());
+        const data = {
+            query: query,
+            pages: totalPages,
+            orientation: $('#orientation').val(),
+            premium: $('#premium').is(':checked'),
+            batch_size: batchSize || imagesPerPost,
+            auto_caption: autoCaption,
+            images_per_post: imagesPerPost
+        };
+
+        // Show progress card again for upload
+        $('#progressCard').show();
+        updateStatus(5, 'inprogress', 'Starting Instagram upload...');
+        
+        // Resume log polling
+        startLogPolling();
+        
+        // Start upload progress simulation
+        startUploadProgress(batchSize);
+
+        $.ajax({
+            url: '/api/scrape_and_upload',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function(response) {
+                clearInterval(progressInterval);
+                stopLogPolling();
+                completeUpload();
+                
+                setTimeout(function() {
+                    $('#progressCard').hide();
+                    $('#scrapeOnlyBtn').prop('disabled', false);
+                    showMessage('success', 'All images uploaded to Instagram successfully! 🎉');
+                }, 2000);
+            },
+            error: function(xhr) {
+                clearInterval(progressInterval);
+                $('#progressCard').hide();
+                $('#scrapeOnlyBtn').prop('disabled', false);
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Upload failed';
+                showMessage('error', error);
+            }
+        });
+    }
+
+    function resetProgress() {
+        updateProgress(0, 'Initializing scraper...');
+        $('#urlsFound').text('0');
+        $('#imagesDownloaded').text('0');
+        $('#currentPage').text('0');
+        $('#postsUploaded').text('0');
+        
+        // Reset all status icons
+        for (let i = 1; i <= 5; i++) {
+            $(`#statusIcon${i}`).css('color', '#ccc').removeClass('fa-check-circle fa-spinner fa-spin').addClass('fa-circle');
+        }
+        
+        $('#status1').text('Starting Selenium driver...');
+        $('#status2').text('Waiting to collect URLs...');
+        $('#status3').text('Waiting to download images...');
+        $('#status4').text('Waiting to save metadata...');
+        $('#status5').text('Waiting to upload to Instagram...');
+    }
+
+    function startLogPolling() {
+        // Poll logs every 2 seconds
+        console.log('🚀 Starting log polling (every 2 seconds)');
+        lastLogId = 0;
+        fetchLogs(); // Fetch immediately
+        logPollInterval = setInterval(fetchLogs, 2000);
+    }
+
+    function stopLogPolling() {
+        if (logPollInterval) {
+            clearInterval(logPollInterval);
+            logPollInterval = null;
+        }
+    }
+
+    function fetchLogs() {
+        $.ajax({
+            url: '/api/recent_logs?last_id=' + lastLogId + '&limit=50',
+            method: 'GET',
+            success: function(response) {
+                if (response.logs && response.logs.length > 0) {
+                    console.log('📥 Received ' + response.logs.length + ' new logs');
+                    response.logs.forEach(function(log) {
+                        appendLog(log);
+                        lastLogId = Math.max(lastLogId, log.id);
+                    });
+                } else {
+                    console.log('📭 No new logs (last_id: ' + lastLogId + ')');
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('❌ Log fetch error:', error);
+            }
+        });
+    }
+
+    function appendLog(log) {
+        let icon = '📝';
+        let colorClass = 'text-light';
+        
+        if (log.level === 'info') {
+            icon = '✅';
+            colorClass = 'text-success';
+        } else if (log.level === 'warning') {
+            icon = '⚠️';
+            colorClass = 'text-warning';
+        } else if (log.level === 'error') {
+            icon = '❌';
+            colorClass = 'text-danger';
+        }
+        
+        // Extract useful info from message
+        let message = log.message;
+        
+        // Add emojis for specific actions
+        if (message.includes('Starting')) {
+            icon = '🚀';
+        } else if (message.includes('Scraping') || message.includes('scraping')) {
+            icon = '🔍';
+        } else if (message.includes('Page') || message.includes('page')) {
+            icon = '📄';
+        } else if (message.includes('Scrolling')) {
+            icon = '📜';
+        } else if (message.includes('Found') || message.includes('images')) {
+            icon = '🖼️';
+        } else if (message.includes('Download') || message.includes('download')) {
+            icon = '📥';
+        } else if (message.includes('Upload') || message.includes('upload')) {
+            icon = '📤';
+        } else if (message.includes('cookies')) {
+            icon = '🍪';
+        } else if (message.includes('Success') || message.includes('completed')) {
+            icon = '✅';
+            colorClass = 'text-success';
+        }
+        
+        const logEntry = `<div class="${colorClass}">${icon} ${escapeHtml(message)}</div>`;
+        $('#liveLog').append(logEntry);
+        
+        // Auto-scroll to bottom
+        const logContainer = document.getElementById('liveLog');
+        logContainer.scrollTop = logContainer.scrollHeight;
+        
+        // Update counters based on log messages
+        updateCountersFromLog(message);
+    }
+
+    function updateCountersFromLog(message) {
+        // Extract page number
+        const pageMatch = message.match(/page (\d+)\/(\d+)/i);
+        if (pageMatch) {
+            $('#currentPage').text(pageMatch[1]);
+        }
+        
+        // Extract found images count
+        const foundMatch = message.match(/Found (\d+) images/i);
+        if (foundMatch) {
+            $('#urlsFound').text(foundMatch[1]);
+        }
+        
+        // Extract downloaded count
+        const downloadMatch = message.match(/Downloaded (\d+)/i);
+        if (downloadMatch) {
+            $('#imagesDownloaded').text(downloadMatch[1]);
+        }
+        
+        // Extract uploaded batches
+        const uploadMatch = message.match(/Batch (\d+) uploaded/i);
+        if (uploadMatch) {
+            $('#postsUploaded').text(uploadMatch[1]);
+        }
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function startDownloadProgress(data) {
+        let progress = 0;
+        let step = 1;
+        let urlsCollected = 0;
+        let imagesDownloaded = 0;
+        let currentPage = 0;
+
+        progressInterval = setInterval(function() {
+            if (step === 1 && progress < 10) {
+                progress += 2;
+                updateProgress(progress, 'Starting Selenium driver...');
+                updateStatus(1, 'inprogress', 'Starting Selenium with virtual display...');
+                
+                if (progress >= 10) {
+                    updateStatus(1, 'complete', 'Driver started successfully ✓');
+                    step = 2;
+                }
+            } 
+            else if (step === 2 && progress < 50) {
+                progress += 1.5;
+                currentPage = Math.min(Math.floor((progress - 10) / 40 * totalPages) + 1, totalPages);
+                urlsCollected = Math.floor((progress - 10) / 40 * estimatedImages);
+                
+                $('#currentPage').text(currentPage);
+                $('#urlsFound').text(urlsCollected);
+                
+                updateProgress(progress, `Collecting image URLs from page ${currentPage}/${totalPages}...`);
+                updateStatus(2, 'inprogress', `Scrolling and extracting URLs... (${urlsCollected} found)`);
+                
+                if (progress >= 48) {
+                    updateStatus(2, 'complete', `Collected ${urlsCollected} image URLs ✓`);
+                    step = 3;
+                }
+            }
+            else if (step === 3 && progress < 85) {
+                progress += 1;
+                imagesDownloaded = Math.floor((progress - 50) / 35 * urlsCollected);
+                
+                $('#imagesDownloaded').text(imagesDownloaded);
+                
+                let downloadPercent = Math.floor((imagesDownloaded / urlsCollected) * 100);
+                updateProgress(progress, `Downloading images... ${imagesDownloaded}/${urlsCollected} (${downloadPercent}%)`);
+                updateStatus(3, 'inprogress', `Downloading: ${imagesDownloaded}/${urlsCollected} images`);
+                
+                if (progress >= 83) {
+                    updateStatus(3, 'complete', `Downloaded ${imagesDownloaded} images ✓`);
+                    step = 4;
+                }
+            }
+            else if (step === 4 && progress < 100) {
+                progress += 3;
+                updateProgress(Math.min(progress, 99), 'Saving metadata and cleaning up...');
+                updateStatus(4, 'inprogress', 'Creating CSV file with metadata...');
+                
+                if (progress >= 100) {
+                    updateStatus(4, 'complete', 'Metadata saved successfully ✓');
+                    clearInterval(progressInterval);
+                }
+            }
+        }, 400);
+    }
+
+    function startUploadProgress(batchSize) {
+        let progress = 90;
+        let postsUploaded = 0;
+        const totalPosts = Math.ceil(scrapedImagesCount / batchSize);
+
+        progressInterval = setInterval(function() {
+            if (progress < 100) {
+                progress += 0.5;
+                postsUploaded = Math.min(Math.floor((progress - 90) / 10 * totalPosts), totalPosts);
+                
+                $('#postsUploaded').text(postsUploaded);
+                
+                updateProgress(Math.min(progress, 99), `Uploading to Instagram... ${postsUploaded}/${totalPosts} posts`);
+                updateStatus(5, 'inprogress', `Uploading batch ${postsUploaded}/${totalPosts} to Instagram...`);
+            }
+        }, 800);
+    }
+
+    function completeDownload() {
+        updateProgress(100, 'Download completed! Preparing upload... ✓');
+        $('#currentPage').text(totalPages);
+        $('#imagesDownloaded').text(scrapedImagesCount);
+        
+        // Mark download steps as complete
+        for (let i = 1; i <= 4; i++) {
+            updateStatus(i, 'complete', $(`#status${i}`).text());
+        }
+    }
+
+    function completeUpload() {
+        updateProgress(100, 'All images uploaded to Instagram! ✓');
+        updateStatus(5, 'complete', 'Upload to Instagram completed ✓');
+        
+        const totalPosts = Math.ceil(scrapedImagesCount / parseInt($('#batchSizeInput').val()));
+        $('#postsUploaded').text(totalPosts);
+    }
+
+    function updateProgress(percent, message) {
+        percent = Math.min(percent, 100);
+        $('#progressBar').css('width', percent + '%');
+        $('#progressPercent').text(Math.round(percent) + '%');
+        $('#progressMessage').text(message);
+        
+        if (percent < 30) {
+            $('#progressBar').removeClass('bg-success bg-warning').addClass('bg-info');
+        } else if (percent < 70) {
+            $('#progressBar').removeClass('bg-success bg-info').addClass('bg-warning');
+        } else {
+            $('#progressBar').removeClass('bg-warning bg-info').addClass('bg-success');
+        }
+    }
+
+    function updateStatus(step, status, message) {
+        $(`#status${step}`).text(message);
+        
+        if (status === 'inprogress') {
+            $(`#statusIcon${step}`).css('color', '#ffc107').removeClass('fa-circle fa-check-circle').addClass('fa-spinner fa-spin');
+        } else if (status === 'complete') {
+            $(`#statusIcon${step}`).css('color', '#28a745').removeClass('fa-spinner fa-spin fa-circle').addClass('fa-check-circle');
+        }
+    }
+
+    function showMessage(type, message) {
+        const alertClass = type === 'error' ? 'danger' : type;
+        const icon = type === 'error' ? 'exclamation-circle' : 
+                     type === 'success' ? 'check-circle' : 'info-circle';
+        
+        const alert = `
+            <div class="alert alert-${alertClass} alert-dismissible fade show" role="alert">
+                <i class="fas fa-${icon}"></i> ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        $('#statusMessages').append(alert);
+        
+        setTimeout(function() {
+            $('.alert').fadeOut();
+        }, 10000);
+    }
+});
+</script>
+{% endblock %}

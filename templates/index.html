@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Instagram Automation{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+        <p class="text-muted">Welcome to your Instagram automation dashboard</p>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ total_uploads }}</h4>
+                        <p class="mb-0">Total Uploads</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-upload fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ successful_uploads }}</h4>
+                        <p class="mb-0">Successful</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-check-circle fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ failed_uploads }}</h4>
+                        <p class="mb-0">Failed</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-times-circle fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ ((successful_uploads / total_uploads * 100) if total_uploads > 0 else 0)|round(1) }}%</h4>
+                        <p class="mb-0">Success Rate</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-chart-pie fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('scrape_page') }}" class="btn btn-primary w-100">
+                            <i class="fas fa-search"></i> Scrape & Upload
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('chat_page') }}" class="btn btn-success w-100">
+                            <i class="fas fa-comments"></i> Auto Chat
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('history') }}" class="btn btn-info w-100">
+                            <i class="fas fa-history"></i> View History
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('logs') }}" class="btn btn-secondary w-100">
+                            <i class="fas fa-file-alt"></i> Check Logs
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <button class="btn btn-warning w-100" onclick="generateCaption()">
+                            <i class="fas fa-magic"></i> Generate Caption
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Uploads -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h5><i class="fas fa-clock"></i> Recent Uploads</h5>
+                <a href="{{ url_for('history') }}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body">
+                {% if recent_uploads %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Caption</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for upload in recent_uploads %}
+                            <tr>
+                                <td>
+                                    <small class="text-muted">{{ upload.original_filename }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ upload.upload_type }}</span>
+                                </td>
+                                <td>
+                                    {% if upload.status == 'success' %}
+                                        <span class="badge bg-success">Success</span>
+                                    {% elif upload.status == 'failed' %}
+                                        <span class="badge bg-danger">Failed</span>
+                                    {% else %}
+                                        <span class="badge bg-warning">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small>{{ (upload.caption[:50] + '...') if upload.caption|length > 50 else upload.caption }}</small>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ upload.created_at.strftime('%m/%d %H:%M') }}</small>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No uploads yet. <a href="{{ url_for('scrape_page') }}">Start scraping and uploading!</a></p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Caption Generator Modal -->
+<div class="modal fade" id="captionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Caption Generator</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="captionPrompt" class="form-label">Enter a prompt or description:</label>
+                    <textarea class="form-control" id="captionPrompt" rows="3" placeholder="E.g., Beautiful sunset over the ocean"></textarea>
+                </div>
+                <button class="btn btn-primary" onclick="generateCaptionText()">
+                    <i class="fas fa-magic"></i> Generate
+                </button>
+                
+                <div id="captionResult" class="mt-3" style="display: none;">
+                    <label class="form-label">Generated Caption:</label>
+                    <div class="border p-3 rounded bg-light">
+                        <div id="captionText"></div>
+                    </div>
+                    <button class="btn btn-sm btn-secondary mt-2" onclick="copyCaptionToClipboard()">
+                        <i class="fas fa-copy"></i> Copy to Clipboard
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function generateCaption() {
+    $('#captionModal').modal('show');
+}
+
+function generateCaptionText() {
+    const prompt = $('#captionPrompt').val().trim();
+    if (!prompt) {
+        alert('Please enter a prompt');
+        return;
+    }
+    
+    $.ajax({
+        url: '/api/generate_caption',
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({prompt: prompt}),
+        success: function(response) {
+            if (response.success) {
+                $('#captionText').html(response.preview.replace(/\n/g, '<br>'));
+                $('#captionResult').show();
+            } else {
+                alert('Error: ' + response.error);
+            }
+        },
+        error: function() {
+            alert('Failed to generate caption');
+        }
+    });
+}
+
+function copyCaptionToClipboard() {
+    const text = $('#captionText').text();
+    navigator.clipboard.writeText(text).then(function() {
+        alert('Caption copied to clipboard!');
+    });
+}
+</script>
+{% endblock %}
